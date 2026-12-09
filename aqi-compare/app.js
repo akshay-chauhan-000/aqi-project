@@ -18,10 +18,6 @@
     { id: 'waqi-pm', group: 'WAQI / aqicn.org (ground stations)', label: 'Station readings as PM2.5 µg/m³ (inverted)', kind: 'waqi-st', mode: 'pm', scale: 'pm25', needs: 'waqi' },
     { id: 'waqi-diff', group: 'WAQI / aqicn.org (ground stations)', label: 'Station minus CAMS, PM2.5 µg/m³', kind: 'waqi-st', mode: 'diff', scale: 'diff', needs: 'waqi' },
     { id: 'waqi-tiles', group: 'WAQI / aqicn.org (ground stations)', label: 'Station tile layer (US EPA scale)', kind: 'waqi-tiles', scale: 'us' },
-    { id: 'g-uaqi', group: 'Google Air Quality API (key)', label: 'Universal AQI, red-green (Maps default look)', kind: 'google', mapType: 'UAQI_RED_GREEN', scale: 'uaqi', needs: 'google' },
-    { id: 'g-us', group: 'Google Air Quality API (key)', label: 'US AQI', kind: 'google', mapType: 'US_AQI', scale: 'us', needs: 'google' },
-    { id: 'g-uaqi-ip', group: 'Google Air Quality API (key)', label: 'Universal AQI, indigo-persian', kind: 'google', mapType: 'UAQI_INDIGO_PERSIAN', scale: null, needs: 'google' },
-    { id: 'g-pm25', group: 'Google Air Quality API (key)', label: 'PM2.5, indigo-persian', kind: 'google', mapType: 'PM25_INDIGO_PERSIAN', scale: null, needs: 'google' },
     { id: 'none', group: 'Other', label: 'Base map only', kind: 'none' }
   ];
   var byId = {}; LAYERS.forEach(function (l) { byId[l.id] = l; });
@@ -453,9 +449,8 @@
   panes = [new Pane(document.getElementById('paneL'), 'left'), new Pane(document.getElementById('paneR'), 'right')];
   sync(panes[0], panes[1]); sync(panes[1], panes[0]);
   if (h && isFinite(h.lat)) panes[0].map.setView([h.lat, h.lon], h.z || 5, { animate: false });
-  var k0 = Src.Keys.get();
   panes[0].show(h && byId[h.left] ? h.left : 'om-naqi');
-  panes[1].show(h && byId[h.right] ? h.right : (k0.google ? 'g-uaqi' : 'om-us'));
+  panes[1].show(h && byId[h.right] ? h.right : 'om-us');
   panes[0].map.on('moveend', writeHash);
   document.getElementById('opacity').addEventListener('input', function (e) {
     opacity = +e.target.value; panes.forEach(function (p) { p.setOpacity(opacity); });
