@@ -78,6 +78,14 @@
     { max: Infinity, name: 'Extremely Poor', color: '#7D2181' }
   ];
 
+  // European AQI from PM2.5 alone, on the EEA bands revised in 2024 as Open-Meteo documents them
+  // (hourly PM2.5: Good 0-5, Fair 5-15, Moderate 15-50, Poor 50-90, Very poor 90-140, Extremely poor >140;
+  // index 0-20 ... 80-100, >100). The EEA gives no index number above 140 µg/m³, so none is made up here.
+  var EU_PM25 = [[0, 5, 0, 20], [5, 15, 20, 40], [15, 50, 40, 60], [50, 90, 60, 80], [90, 140, 80, 100]];
+
+  // Upper PM2.5 edge (µg/m³) of the first five categories of each scale; the sixth is open-ended.
+  var PM25_EDGES = { naqi: [30, 60, 90, 120, 250], us: [9.0, 35.4, 55.4, 125.4, 225.4], eu: [5, 15, 50, 90, 140] };
+
   // ---------- Raw PM2.5 colour ramp (µg/m³), anchored at WHO guideline levels ----------
   var PM25_RAMP = [
     [0, '#2c7bb6'], [5, '#4fb0c6'], [15, '#a6d96a'], [25, '#ffffbf'],
@@ -156,6 +164,28 @@
       var a = usSub(pm25, US_PM25, 0.1), b = usSub(pm10, US_PM10, 1);
       if (a == null && b == null) return null;
       return Math.max(a == null ? -1 : a, b == null ? -1 : b);
+    },
+    euPM25: function (c) {
+      if (c == null || !isFinite(c) || c < 0) return null;
+      return c > 140 ? 101 : Math.round(interp(c, EU_PM25)); // 101 = above the top band (shown as ">100")
+    },
+    // One PM2.5 concentration placed on a named scale: { v: index value, label, cat }.
+    onScale: function (scale, c) {
+      if (c == null || !isFinite(c) || c < 0) return null;
+      var v = scale === 'naqi' ? Math.round(interp(c, NAQI_PM25)) : scale === 'us' ? usSub(c, US_PM25, 0.1) : API.euPM25(c);
+      if (scale === 'naqi' && c > 380) v = 500; // beyond our 380 µg/m³ convention: saturated
+      return { v: v, label: scale === 'eu' && v > 100 ? '>100' : scale === 'naqi' && c > 380 ? '500+' : String(v), cat: cat(v, API.cats[scale]) };
+    },
+    // Categories of a scale as PM2.5 ranges: [{ lo, hi, name, color }], hi = Infinity for the last.
+    pmBands: function (scale) {
+      var e = PM25_EDGES[scale], lo = 0;
+      return API.cats[scale].map(function (c, i) { var b = { lo: lo, hi: i < e.length ? e[i] : Infinity, name: c.name, color: c.color }; lo = b.hi; return b; });
+    },
+    // Colour for a PM2.5 concentration under a scale's categories (or the raw ramp for 'pm25').
+    rgbForPM: function (scale, c) {
+      if (scale === 'pm25') return rampRGB(c, PM25_RAMP);
+      var o = API.onScale(scale, c);
+      return o && o.cat ? hex2rgb(o.cat.color) : null;
     },
     cats: { naqi: NAQI_CATS, us: US_CATS, eu: EU_CATS },
     category: cat,

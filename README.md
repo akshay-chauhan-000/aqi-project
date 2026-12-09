@@ -8,6 +8,11 @@ from India than from Taiwan or Germany. Likely cause: the indexes use different 
 (NAQI and US AQI both run 0–500 but cut the bands in different places). Google's own data are
 not included: its Air Quality API is paid.
 
+The **Scale** menu puts both maps on one country's bands: every source is turned back into
+PM2.5 µg/m³ (CAMS directly, WAQI stations by inverting the US AQI) and then coloured with the
+chosen bands (India NAQI, US EPA, or European bands as revised by the EEA in 2024). A chart
+under the maps shows all three sets of bands on one PM2.5 axis.
+
 ## Sources
 | Source | What | Key | Where it runs |
 |---|---|---|---|

@@ -7,6 +7,13 @@
   // WAQI does not state whether it adopted EPA's 2024 revision, so the visitor can switch.
   var waqiTable = (function () { try { return localStorage.getItem('aqi.waqiTable') || '2024'; } catch (e) { return '2024'; } })();
 
+  // Common-scale mode: 'own' (each source on its published scale) or a target scale every source is moved onto.
+  // Every source is first turned into PM2.5 µg/m³ (CAMS directly; WAQI stations by inverting the US AQI),
+  // then that one concentration is placed on the chosen country's bands.
+  var common = (function () { try { return localStorage.getItem('aqi.common') || 'own'; } catch (e) { return 'own'; } })();
+  var COMMON_NAME = { naqi: 'India NAQI bands', us: 'US EPA bands', eu: 'European bands', pm25: 'PM2.5 µg/m³' };
+  var SCALE_SHORT = { naqi: 'India', us: 'US', eu: 'Europe' };
+
   // ---------------- layer catalogue ----------------
   var LAYERS = [
     { id: 'om-naqi', group: 'Open-Meteo (CAMS model, no key)', label: 'India NAQI, computed from PM', kind: 'grid', field: 'naqi', scale: 'naqi' },
@@ -44,8 +51,8 @@
   function merc(lat) { return Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)); }
   function unmerc(y) { return (2 * Math.atan(Math.exp(y)) - Math.PI / 2) * 180 / Math.PI; }
 
-  function gridImage(g, field, scale) {
-    var key = g.fetched + field;
+  function gridImage(g, field, scale, pm) {
+    var key = g.fetched + field + scale + (pm ? 'pm' : '');
     if (overlayCache[key]) return overlayCache[key];
     var W = (g.nLon - 1) * 40, H = Math.round(W * (merc(G.lat1) - merc(G.lat0)) / ((G.lon1 - G.lon0) * Math.PI / 180));
     var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
@@ -55,7 +62,7 @@
       var lat = unmerc(yTop + (yBot - yTop) * (py + 0.5) / H);
       for (var px = 0; px < W; px++) {
         var lon = G.lon0 + (G.lon1 - G.lon0) * (px + 0.5) / W;
-        var v = Src.sampleGrid(g, field, lat, lon), rgb = v == null ? null : S.rgbFor(scale, v), o = (py * W + px) * 4;
+        var v = Src.sampleGrid(g, field, lat, lon), rgb = v == null ? null : pm ? S.rgbForPM(scale, v) : S.rgbFor(scale, v), o = (py * W + px) * 4;
         if (rgb) { d[o] = rgb[0]; d[o + 1] = rgb[1]; d[o + 2] = rgb[2]; d[o + 3] = 255; }
       }
     }
@@ -100,13 +107,15 @@
       this.setStatus('Loading CAMS grid…');
       Src.fetchGrid().then(function (g) {
         if (self.layerId !== L0.id) return;
-        var url = gridImage(g, L0.field, L0.scale);
+        var one = common !== 'own';
+        var url = one ? gridImage(g, 'pm25', common, true) : gridImage(g, L0.field, L0.scale);
         self.data.addLayer(L.imageOverlay(url, [[G.lat0, G.lon0], [G.lat1, G.lon1]], { opacity: opacity, className: 'grid-ov' }));
-        self.setStatus('Model hour ' + g.time + ' UTC · ' + G.step + '° grid · ' + (g.origin === 'snapshot' ? 'hourly snapshot' : 'live'));
+        self.setStatus((one ? 'CAMS PM2.5 on ' + COMMON_NAME[common] + ' · ' : '') + 'Model hour ' + g.time + ' UTC · ' + G.step + '° grid · ' + (g.origin === 'snapshot' ? 'hourly snapshot' : 'live'));
       }).catch(function (e) { self.setStatus('Open-Meteo failed: ' + e.message, true); });
     } else if (L0.kind === 'waqi-tiles') {
       this.data.addLayer(L.tileLayer(Src.waqiTileUrl(), { opacity: opacity, attribution: 'Air quality: <a href="https://waqi.info">WAQI</a>' }));
-      if (!keys.waqi) this.setStatus('Using WAQI demo token; add your own under “Keys”.');
+      if (common !== 'own') this.setStatus('These tiles come pre-coloured on the US scale and can’t be moved to another one. Pick “Station readings” instead.', true);
+      else if (!keys.waqi) this.setStatus('Using WAQI demo token; add your own under “Keys”.');
     } else if (L0.kind === 'waqi-st') {
       this.loadStations();
     }
@@ -124,7 +133,12 @@
       list.forEach(function (s) {
         var v = parseInt(s.aqi, 10); if (!isFinite(v)) return;
         var label, bg, tip = esc(s.station && s.station.name) + '<br>' + esc(s.station && s.station.time) + '<br>US AQI ' + v;
-        if (layer.mode === 'aqi') {
+        if (common !== 'own' && layer.mode !== 'diff') {
+          var pc = stationPM(v); if (pc == null) return;
+          tip += ' → PM2.5 ≈ ' + pc.toFixed(0) + ' µg/m³ (' + waqiTable + ' table)';
+          if (common === 'pm25') { bg = rgbHex(S.rgbForPM('pm25', pc)); label = Math.round(pc); }
+          else { var o = S.onScale(common, pc); bg = o.cat.color; label = o.label; tip += '<br>On ' + COMMON_NAME[common] + ': ' + o.label + ', ' + esc(o.cat.name); }
+        } else if (layer.mode === 'aqi') {
           bg = S.category(v, S.cats.us).color; label = v;
         } else {
           if (layer.mode === 'diff' && !fresh(s)) { stale++; return; }
@@ -142,7 +156,7 @@
           icon: L.divIcon({ className: 'st', html: '<span style="background:' + bg + ';color:' + textOn(bg) + '">' + label + '</span>', iconSize: [30, 18] })
         }).bindTooltip(tip));
       });
-      self.setStatus(n + ' stations in view' + (stale ? ' · ' + stale + ' stale readings skipped' : '') + (layer.mode !== 'aqi' ? ' · US ' + waqiTable + ' table' : ''));
+      self.setStatus(n + ' stations in view' + (stale ? ' · ' + stale + ' stale readings skipped' : '') + (layer.mode !== 'aqi' || common !== 'own' ? ' · inverted with the US ' + waqiTable + ' table' : '') + (common !== 'own' && layer.mode !== 'diff' ? ' · on ' + COMMON_NAME[common] : ''));
     }).catch(function (e) { self.setStatus(e.message, true); });
   };
 
@@ -159,6 +173,17 @@
   function renderLegend(el, layer) {
     var sc = layer.scale;
     if (!sc) { el.innerHTML = ''; return; }
+    if (common !== 'own' && sc !== 'diff' && layer.kind !== 'waqi-tiles') {
+      sc = common;
+      if (sc !== 'pm25') {
+        var hh = '<b>One scale: ' + COMMON_NAME[sc] + '</b> <span class="dir">source → PM2.5 µg/m³ → these bands</span><div class="sw">';
+        S.pmBands(sc).forEach(function (b) {
+          var range = b.hi === Infinity ? '>' + b.lo : b.lo + '–' + b.hi;
+          hh += '<i title="' + esc(b.name) + '" style="background:' + b.color + ';color:' + textOn(b.color) + '">' + range + ' µg<small>' + esc(b.name) + '</small></i>';
+        });
+        el.innerHTML = hh + '</div>'; return;
+      }
+    }
     var info = SCALE_INFO[sc], h = '<b>' + info.title + '</b> <span class="dir">' + info.dir + '</span><div class="sw">';
     if (sc === 'pm25' || sc === 'diff') {
       (sc === 'pm25' ? S.pm25Ramp : S.diffRamp).forEach(function (r) { h += '<i style="background:' + r[1] + ';color:' + textOn(r[1]) + '">' + (sc === 'diff' && r[0] > 0 ? '+' : '') + r[0] + '</i>'; });
@@ -186,18 +211,29 @@
     insp.hidden = false;
     insp.querySelector('.where').textContent = lat.toFixed(3) + '°N, ' + lon.toFixed(3) + '°E';
     var strip = insp.querySelector('.strip'); strip.innerHTML = '';
-    var cu = insp.querySelector('.cu'); cu.innerHTML = '<span class="cu-h">Same quantity, one unit: PM2.5 µg/m³</span>';
+    pmSrc = []; renderMatrix(); drawBands();
+    // One PM2.5 value from a source: listed in the every-scale table, marked on the band chart and,
+    // in common-scale mode, shown in the top strip on the chosen scale.
+    function addPM(name, c, note, mark) {
+      if (c == null || !isFinite(c)) return;
+      pmSrc.push({ name: name, c: c, note: note, mark: mark });
+      renderMatrix(); drawBands();
+      if (common === 'pm25') pmBadge(strip, name, c, note);
+      else if (common !== 'own') { var o = S.onScale(common, c); badge(strip, name, o.v, common, note + ' · on ' + COMMON_NAME[common], o.label); }
+    }
     var om = insp.querySelector('.om'), wq = insp.querySelector('.wq');
     om.innerHTML = wq.innerHTML = '<p class="muted">Loading…</p>';
     var here = cur;
 
     Src.omPoint(lat, lon).then(function (r) {
       if (cur !== here) return;
-      badge(strip, 'India NAQI', r.naqi24 != null ? r.naqi24 : r.naqi1h, 'naqi', r.naqi24 != null ? 'CAMS, 24 h mean' : 'CAMS, 1 h');
-      badge(strip, 'US EPA AQI', r.us24 != null ? r.us24 : r.us1h, 'us', r.us24 != null ? 'same PM, 24 h mean' : 'same PM, 1 h');
-      badge(strip, 'European AQI', r.eu, 'eu', 'Open-Meteo');
-      pmBadge(cu, 'CAMS model', r.pm25, 'current hour');
-      pmBadge(cu, 'CAMS model', r.pm25_24h, '24 h mean');
+      if (common === 'own') {
+        badge(strip, 'India NAQI', r.naqi24 != null ? r.naqi24 : r.naqi1h, 'naqi', r.naqi24 != null ? 'CAMS, 24 h mean' : 'CAMS, 1 h');
+        badge(strip, 'US EPA AQI', r.us24 != null ? r.us24 : r.us1h, 'us', r.us24 != null ? 'same PM, 24 h mean' : 'same PM, 1 h');
+        badge(strip, 'European AQI', r.eu, 'eu', 'Open-Meteo');
+      }
+      addPM('CAMS model', r.pm25_24h, '24 h mean', 'CAMS 24 h');
+      addPM('CAMS model', r.pm25, 'current hour', 'CAMS now');
       om.innerHTML = table([
         ['PM2.5 µg/m³', f1(r.pm25), f1(r.pm25_24h)],
         ['PM10 µg/m³', f1(r.pm10), f1(r.pm10_24h)],
@@ -211,13 +247,13 @@
     Src.waqiPoint(lat, lon).then(function (r) {
       if (cur !== here) return;
       var v = parseInt(r.aqi, 10);
-      if (isFinite(v)) badge(strip, 'WAQI station', v, 'us', 'US EPA scale');
+      if (isFinite(v) && common === 'own') badge(strip, 'WAQI station', v, 'us', 'US EPA scale');
       // The PM2.5 sub-index inverts without assuming which pollutant dominated.
       var sub = r.pm25sub != null ? r.pm25sub : null;
       if (sub != null) {
         var p24 = S.pm25FromUs(sub, '2024'), p12 = S.pm25FromUs(sub, '2012');
-        pmBadge(cu, 'WAQI station', p24 && p24.c, 'from PM2.5 sub-index ' + sub + ', 2024 table');
-        pmBadge(cu, 'WAQI station', p12 && p12.c, 'same sub-index, pre-2024 table');
+        addPM('WAQI station', p24 && p24.c, 'PM2.5 sub-index ' + sub + ', 2024 US table', 'Station');
+        addPM('WAQI station', p12 && p12.c, 'same sub-index, pre-2024 table');
       }
       var dist = r.geo ? haversine(lat, lon, r.geo[0], r.geo[1]) : null;
       wq.innerHTML = table([
@@ -238,11 +274,11 @@
     row.appendChild(d);
   }
 
-  function badge(strip, name, v, scale, note) {
+  function badge(strip, name, v, scale, note, label) {
     if (v == null) return;
     var c = S.category(v, S.cats[scale]);
     var d = document.createElement('div'); d.className = 'badge';
-    d.innerHTML = '<span class="n" style="background:' + c.color + ';color:' + textOn(c.color) + '">' + Math.round(v) + '</span><span><b>' + esc(name) + '</b><br>' + esc(c.name) + '<br><small>' + esc(note) + '</small></span>';
+    d.innerHTML = '<span class="n" style="background:' + c.color + ';color:' + textOn(c.color) + '">' + esc(label || Math.round(v)) + '</span><span><b>' + esc(name) + '</b><br>' + esc(c.name) + '<br><small>' + esc(note) + '</small></span>';
     strip.appendChild(d);
   }
 
@@ -267,6 +303,81 @@
     var r = Math.PI / 180, dA = (a2 - a1) * r, dO = (o2 - o1) * r;
     var h = Math.sin(dA / 2) * Math.sin(dA / 2) + Math.cos(a1 * r) * Math.cos(a2 * r) * Math.sin(dO / 2) * Math.sin(dO / 2);
     return 12742 * Math.asin(Math.sqrt(h));
+  }
+
+  // ---------------- same air on every scale ----------------
+  var pmSrc = [];
+  function scCell(scale, c) {
+    var o = S.onScale(scale, c); if (!o) return '–';
+    return '<span class="chip" style="background:' + o.cat.color + ';color:' + textOn(o.cat.color) + '">' + esc(o.label) + '</span> ' + esc(o.cat.name);
+  }
+  function renderMatrix() {
+    var el = insp.querySelector('.matrix');
+    if (!pmSrc.length) { el.innerHTML = ''; return; }
+    el.innerHTML = '<div class="cu-h">Same air on every scale: each source as PM2.5 µg/m³, then placed on each country’s bands</div>' +
+      table(pmSrc.map(function (p) {
+        return [esc(p.name) + ' <span class="muted">(' + esc(p.note) + ')</span>', '<b>' + f1(p.c) + '</b>', scCell('naqi', p.c), scCell('us', p.c), scCell('eu', p.c)];
+      }), ['Source', 'PM2.5 µg/m³', 'India NAQI', 'US EPA AQI', 'European AQI']);
+  }
+
+  // Band chart: the three countries' PM2.5 categories on one square-root axis.
+  var BW = 960, BL = 112, BR = 18, BT = 40, RH = 44, CMAX = 300;
+  var BROWS = [['naqi', 'India NAQI'], ['us', 'US EPA AQI'], ['eu', 'European AQI']];
+  var SHORT = { 'Unhealthy for Sensitive Groups': 'Sensitive' };
+  function bx(c) { return BL + (BW - BL - BR) * Math.sqrt(Math.max(0, Math.min(c, CMAX)) / CMAX); }
+  function bc(x) { var f = Math.max(0, Math.min(1, (x - BL) / (BW - BL - BR))); return CMAX * f * f; }
+  function drawBands() {
+    var box = document.getElementById('bands'); if (!box) return;
+    var H = BT + RH * BROWS.length + 22, h = '<svg viewBox="0 0 ' + BW + ' ' + H + '" class="bands" role="img" aria-label="PM2.5 category bands of India, the US and Europe on one axis">';
+    BROWS.forEach(function (r, i) {
+      var y = BT + i * RH;
+      h += '<text class="rl" x="' + (BL - 8) + '" y="' + (y + 15) + '" text-anchor="end">' + r[1] + '</text>';
+      S.pmBands(r[0]).forEach(function (b) {
+        var x0 = bx(b.lo), x1 = bx(b.hi), w = x1 - x0, nm = SHORT[b.name] || b.name;
+        h += '<rect x="' + x0.toFixed(1) + '" y="' + y + '" width="' + w.toFixed(1) + '" height="22" fill="' + b.color + '"><title>' + r[1] + ', ' + esc(b.name) + ': ' + (b.hi === Infinity ? 'above ' + b.lo : b.lo + '–' + b.hi) + ' µg/m³</title></rect>';
+        if (w > nm.length * 6.2 + 6) h += '<text class="bn" x="' + (x0 + w / 2).toFixed(1) + '" y="' + (y + 15) + '" text-anchor="middle" fill="' + textOn(b.color) + '">' + esc(nm) + '</text>';
+        if (b.hi !== Infinity) h += '<text class="be" x="' + x1.toFixed(1) + '" y="' + (y + 34) + '" text-anchor="middle">' + b.hi + '</text>';
+      });
+    });
+    h += '<text class="ax" x="' + BL + '" y="' + (H - 4) + '">PM2.5, µg/m³ (square-root axis; numbers under each bar are that country’s band edges; the last band continues past ' + CMAX + ')</text>';
+    // Markers for the clicked point; labels go on up to three lines so close values don't overlap.
+    var ends = [-1e9, -1e9, -1e9];
+    pmSrc.filter(function (p) { return p.mark; }).sort(function (a, b) { return a.c - b.c; }).forEach(function (p) {
+      var x = bx(p.c), t = p.mark + ' ' + Math.round(p.c), w = t.length * 5.6, lv = 0;
+      while (lv < 2 && ends[lv] > x - w / 2 - 4) lv++;
+      ends[lv] = x + w / 2;
+      h += '<line class="mk" x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + (BT - 6 - 11 * lv) + '" y2="' + (BT + RH * BROWS.length - 18) + '"/>';
+      h += '<text class="mkl" x="' + x.toFixed(1) + '" y="' + (BT - 9 - 11 * lv) + '" text-anchor="middle">' + esc(t) + '</text>';
+    });
+    h += '<line class="probe" x1="0" x2="0" y1="' + (BT - 4) + '" y2="' + (BT + RH * BROWS.length - 18) + '" visibility="hidden"/></svg>';
+    box.querySelector('.bchart').innerHTML = h;
+    var svg = box.querySelector('svg'), probe = svg.querySelector('.probe'), out = box.querySelector('.bread');
+    function idle() {
+      out.innerHTML = '<span class="muted">Point at (or drag along) the chart to read one concentration on all three scales. ' +
+        (pmSrc.length ? 'Dashed lines: the clicked point. ' : 'Click the map to mark a point. ') +
+        'India and the US set PM2.5 categories on 24-hour means, the European index on hourly values.</span>';
+    }
+    function read(e) {
+      var r = svg.getBoundingClientRect(), x = (e.clientX - r.left) * BW / r.width;
+      if (x < BL || x > BW - BR) { probe.setAttribute('visibility', 'hidden'); idle(); return; }
+      var c = bc(x); c = c < 20 ? Math.round(c * 2) / 2 : Math.round(c);
+      probe.setAttribute('x1', bx(c)); probe.setAttribute('x2', bx(c)); probe.setAttribute('visibility', 'visible');
+      out.innerHTML = '<b>' + c + ' µg/m³</b> is ' + BROWS.map(function (rw) { return SCALE_SHORT[rw[0]] + ': ' + scCell(rw[0], c); }).join(' · ');
+    }
+    svg.addEventListener('pointermove', read);
+    svg.addEventListener('pointerdown', read);
+    svg.addEventListener('pointerleave', function () { probe.setAttribute('visibility', 'hidden'); idle(); });
+    idle();
+  }
+
+  function setupCommon() {
+    var sel = document.getElementById('common'); if (!sel) return;
+    sel.value = common;
+    sel.addEventListener('change', function () {
+      common = sel.value; try { localStorage.setItem('aqi.common', common); } catch (e) { /* ignore */ }
+      panes.forEach(function (p) { p.show(p.layerId); });
+      if (cur) inspect(cur.lat, cur.lon); else writeHash();
+    });
   }
 
   // ---------------- agreement panel: stations vs CAMS in one unit ----------------
@@ -382,13 +493,18 @@
     var m = panes[0].map, c = m.getCenter();
     var parts = [c.lat.toFixed(3), c.lng.toFixed(3), m.getZoom(), panes[0].layerId, panes[1].layerId];
     if (cur) parts.push(cur.lat.toFixed(3) + ',' + cur.lon.toFixed(3));
+    if (common !== 'own') parts.push('c:' + common);
     history.replaceState(null, '', '#' + parts.join('/'));
   }
   function readHash() {
     var p = location.hash.slice(1).split('/');
     if (p.length < 5) return null;
-    var pt = p[5] ? p[5].split(',').map(Number) : null;
-    return { lat: +p[0], lon: +p[1], z: +p[2], left: p[3], right: p[4], pt: pt && pt.length === 2 && isFinite(pt[0]) && isFinite(pt[1]) ? pt : null };
+    var pt = null, c = null;
+    p.slice(5).forEach(function (x) {
+      if (/^c:/.test(x)) c = x.slice(2);
+      else { var q = x.split(',').map(Number); if (q.length === 2 && isFinite(q[0]) && isFinite(q[1])) pt = q; }
+    });
+    return { lat: +p[0], lon: +p[1], z: +p[2], left: p[3], right: p[4], pt: pt, common: c };
   }
 
   function setupKeys() {
@@ -405,6 +521,7 @@
 
   // ---------------- boot ----------------
   var h = readHash();
+  if (h && h.common && COMMON_NAME[h.common]) common = h.common;
   panes = [new Pane(document.getElementById('paneL'), 'left'), new Pane(document.getElementById('paneR'), 'right')];
   sync(panes[0], panes[1]); sync(panes[1], panes[0]);
   if (h && isFinite(h.lat)) panes[0].map.setView([h.lat, h.lon], h.z || 5, { animate: false });
@@ -416,6 +533,8 @@
   });
   setupKeys();
   setupAgreement();
+  setupCommon();
+  drawBands();
   if (h && h.pt) inspect(h.pt[0], h.pt[1]);
   window.addEventListener('resize', function () { panes.forEach(function (p) { p.map.invalidateSize(); }); });
   window.AQIApp = { panes: panes, inspect: inspect };

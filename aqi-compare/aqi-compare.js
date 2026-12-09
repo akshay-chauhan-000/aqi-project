@@ -23,11 +23,19 @@
 
   mount.innerHTML =
     '<div id="aqi-app">' +
-    '<div class="tools"><span class="muted">Pick a source for each map. Click anywhere to compare one point on every scale.</span>' +
+    '<div class="tools"><label class="common">Scale <select id="common">' +
+    '<option value="own">Each source on its own scale</option>' +
+    '<option value="naqi">One scale for both maps: India NAQI bands</option>' +
+    '<option value="us">One scale for both maps: US EPA bands</option>' +
+    '<option value="eu">One scale for both maps: European bands</option>' +
+    '<option value="pm25">One unit for both maps: PM2.5 µg/m³</option></select></label>' +
+    '<span class="muted">Click anywhere to compare one point.</span>' +
     '<span class="spacer"></span><label>Overlay opacity <input id="opacity" type="range" min="0.2" max="1" step="0.05" value="0.65"></label>' +
     '<button id="openKeys" class="btn" type="button">Keys</button></div>' +
     '<div class="compare">' + pane('paneL', 'Left') + pane('paneR', 'Right') + '</div>' +
-    '<section id="inspector" hidden><div class="ihead">At <span class="where"></span></div><div class="strip"></div><div class="strip cu"></div>' +
+    '<section id="bands"><div class="ihead">What each country calls “Good”: one PM2.5 axis, three sets of bands</div>' +
+    '<div class="bchart"></div><div class="bread"></div></section>' +
+    '<section id="inspector" hidden><div class="ihead">At <span class="where"></span></div><div class="strip"></div><div class="matrix"></div>' +
     '<div class="cols"><div><div class="h">Open-Meteo · CAMS model</div><div class="om"></div></div>' +
     '<div><div class="h">WAQI · nearest ground station</div><div class="wq"></div></div></div></section>' +
     '<section id="agree"><div class="ihead">Agreement in one unit: ground stations vs the CAMS model</div>' +
@@ -58,7 +66,7 @@
 
   css(LEAFLET.css[0], LEAFLET.css[1]);
   if (!document.querySelector('link[href$="aqi-compare.css"]')) css(base + 'aqi-compare.css');
-  var v = '?v=4';
+  var v = '?v=5';
   (window.L ? Promise.resolve() : js(LEAFLET.js[0], LEAFLET.js[1]))
     .then(function () { return js(base + 'scales.js' + v); })
     .then(function () { return js(base + 'stats.js' + v); })

@@ -20,4 +20,25 @@ eq('NAQI pm10 250', S.naqi(null, 250), 200);
 eq('NAQI max(pm25 45, pm10 300)', S.naqi(45, 300), 250);
 eq('NAQI cat 233', S.category(233, S.cats.naqi).name, 'Poor');
 eq('US cat 182', S.category(182, S.cats.us).name, 'Unhealthy');
+
+// ---- common-scale helpers (added 2026-12-10) ----
+(function () {
+  var S2 = S;
+  eq('EU 5 µg -> 20', S2.euPM25(5), 20);
+  eq('EU 32.5 µg -> 50', S2.euPM25(32.5), 50);
+  eq('EU 200 µg -> >100', S2.onScale('eu', 200).label, '>100');
+  eq('EU 200 µg cat', S2.onScale('eu', 200).cat.name, 'Extremely Poor');
+  eq('60 µg on NAQI', S2.onScale('naqi', 60).cat.name, 'Satisfactory');
+  eq('60 µg on US', S2.onScale('us', 60).cat.name, 'Unhealthy');
+  eq('60 µg on EU', S2.onScale('eu', 60).cat.name, 'Poor');
+  eq('9 µg on US = 50', S2.onScale('us', 9).v, 50);
+  eq('NAQI bands edges', S2.pmBands('naqi').map(function (b) { return b.hi; }).join(','), '30,60,90,120,250,Infinity');
+  // band edges agree with the index functions: just below each edge stays in that category
+  ['naqi', 'us', 'eu'].forEach(function (sc) {
+    S2.pmBands(sc).forEach(function (b) {
+      if (b.hi === Infinity) return;
+      eq(sc + ' ' + b.name + ' at ' + b.hi, S2.onScale(sc, b.hi).cat.name, b.name);
+    });
+  });
+})();
 process.exit(fail ? 1 : 0);

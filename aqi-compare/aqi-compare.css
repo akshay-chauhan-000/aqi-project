@@ -55,9 +55,22 @@ div[data-sim="aqi-compare"]:not(.sim-mount) { margin: 0 0 18px; }
 #aqi-app .tr > span { padding: 3px 0; border-bottom: 1px solid var(--line); }
 #aqi-app .tr.th > span { font-weight: 600; color: var(--mut); }
 #aqi-app .chip { display: inline-block; min-width: 30px; text-align: center; border-radius: 4px; padding: 0 4px; font-weight: 600; }
-#aqi-app .strip.cu { align-items: center; }
-#aqi-app .strip.cu:empty { display: none; }
-#aqi-app .cu-h { font-size: .8rem; font-weight: 600; color: var(--mut); width: 100%; }
+#aqi-app .cu-h { font-size: .8rem; font-weight: 600; color: var(--mut); width: 100%; margin-bottom: 4px; }
+#aqi-app .matrix { margin-bottom: 14px; }
+#aqi-app .matrix:empty { display: none; }
+#aqi-app .tools select { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 2px 4px; }
+#aqi-app .tools label.common { font-weight: 600; color: var(--ink); }
+#aqi-app #bands { margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; background: var(--bg); }
+#aqi-app svg.bands { width: 100%; height: auto; display: block; touch-action: pan-y; cursor: crosshair; }
+#aqi-app svg.bands .rl { font: 600 12px system-ui, sans-serif; fill: var(--ink); }
+#aqi-app svg.bands .bn { font: 11px system-ui, sans-serif; pointer-events: none; }
+#aqi-app svg.bands .be { font: 10px system-ui, sans-serif; fill: var(--mut); }
+#aqi-app svg.bands .ax { font: 10px system-ui, sans-serif; fill: var(--mut); }
+#aqi-app svg.bands .mk { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 3 2; }
+#aqi-app svg.bands .mkl { font: 600 10px system-ui, sans-serif; fill: var(--ink); }
+#aqi-app svg.bands .probe { stroke: var(--ink); stroke-width: 1.5; pointer-events: none; }
+#aqi-app .bread { font-size: .85rem; min-height: 2.6em; margin-top: 4px; }
+#aqi-app .bread .muted { font-size: .8rem; }
 
 #aqi-app #agree { margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; background: var(--bg); }
 #aqi-app .arow { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font-size: .85rem; margin: 6px 0 10px; }
