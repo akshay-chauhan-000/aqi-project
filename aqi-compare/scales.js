@@ -14,8 +14,6 @@
  *    (EPA-403/B-26-003). PM2.5 truncated to 0.1 µg/m³, PM10 to 1 µg/m³. Values above 500 continue on the
  *    301-500 slope rather than being capped.
  *  - European AQI: not recomputed here; Open-Meteo's european_aqi value is shown as delivered.
- *  - Google Universal AQI (UAQI): proprietary formula; only Google's returned value is ever shown.
- *    NOTE: UAQI runs 0-100 with HIGHER = CLEANER air, opposite to NAQI / US AQI.
  */
 (function (root) {
   'use strict';
@@ -78,16 +76,6 @@
     { max: 80, name: 'Poor', color: '#FF5050' },
     { max: 100, name: 'Very Poor', color: '#960032' },
     { max: Infinity, name: 'Extremely Poor', color: '#7D2181' }
-  ];
-
-  // ---------- Google UAQI (display only; higher = cleaner) ----------
-  var UAQI_CATS = [ // as listed in Google's LAQI table, ordered low -> high
-    { max: 0, name: 'Poor', color: '#800000' },
-    { max: 19, name: 'Poor', color: '#800000' },
-    { max: 39, name: 'Low', color: '#FF8C00' },
-    { max: 59, name: 'Moderate', color: '#FFFF00' },
-    { max: 79, name: 'Good', color: '#84CF33' },
-    { max: Infinity, name: 'Excellent', color: '#009E3A' }
   ];
 
   // ---------- Raw PM2.5 colour ramp (µg/m³), anchored at WHO guideline levels ----------
@@ -169,7 +157,7 @@
       if (a == null && b == null) return null;
       return Math.max(a == null ? -1 : a, b == null ? -1 : b);
     },
-    cats: { naqi: NAQI_CATS, us: US_CATS, eu: EU_CATS, uaqi: UAQI_CATS },
+    cats: { naqi: NAQI_CATS, us: US_CATS, eu: EU_CATS },
     category: cat,
     pm25Ramp: PM25_RAMP,
     diffRamp: DIFF_RAMP,

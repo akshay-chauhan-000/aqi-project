@@ -29,8 +29,7 @@
     '<div class="compare">' + pane('paneL', 'Left') + pane('paneR', 'Right') + '</div>' +
     '<section id="inspector" hidden><div class="ihead">At <span class="where"></span></div><div class="strip"></div><div class="strip cu"></div>' +
     '<div class="cols"><div><div class="h">Open-Meteo · CAMS model</div><div class="om"></div></div>' +
-    '<div><div class="h">WAQI · nearest ground station</div><div class="wq"></div></div>' +
-    '<div><div class="h">Google Air Quality API</div><div class="gg"></div></div></div></section>' +
+    '<div><div class="h">WAQI · nearest ground station</div><div class="wq"></div></div></div></section>' +
     '<section id="agree"><div class="ihead">Agreement in one unit: ground stations vs the CAMS model</div>' +
     '<p class="muted">Turns every WAQI station in the left map’s view back into PM2.5 µg/m³, asks CAMS for the hour of each station’s own reading at the same spot, ' +
     'and measures how well the two agree. Needs a WAQI token.</p>' +
@@ -38,10 +37,8 @@
     '<label>Invert WAQI with the <select name="table"><option value="2024">2024 US table (Good ≤ 9.0)</option><option value="2012">pre-2024 US table (Good ≤ 12.0)</option></select></label></div>' +
     '<div class="aout"></div></section>' +
     '<dialog id="keys"><form method="dialog"><div class="h">API keys</div>' +
-    '<p class="muted">Stored only in this browser (localStorage) and sent only to the provider they belong to.</p>' +
+    '<p class="muted">Stored only in this browser (localStorage) and sent only to aqicn.org.</p>' +
     '<label>WAQI token <a href="https://aqicn.org/data-platform/token/" target="_blank" rel="noopener">(get one free)</a><input name="waqi" autocomplete="off" spellcheck="false"></label>' +
-    '<label>Google API key, with the Air Quality API enabled <a href="https://developers.google.com/maps/documentation/air-quality/get-api-key" target="_blank" rel="noopener">(how)</a><input name="google" autocomplete="off" spellcheck="false"></label>' +
-    '<p class="muted">Google bills per tile and per lookup. Restrict the key to your site’s HTTP referrer and to the Air Quality API.</p>' +
     '<div class="row"><button value="cancel" class="btn ghost">Cancel</button><button value="save" class="btn">Save</button></div></form></dialog>' +
     '</div>';
 
@@ -61,7 +58,7 @@
 
   css(LEAFLET.css[0], LEAFLET.css[1]);
   if (!document.querySelector('link[href$="aqi-compare.css"]')) css(base + 'aqi-compare.css');
-  var v = '?v=3';
+  var v = '?v=4';
   (window.L ? Promise.resolve() : js(LEAFLET.js[0], LEAFLET.js[1]))
     .then(function () { return js(base + 'scales.js' + v); })
     .then(function () { return js(base + 'stats.js' + v); })

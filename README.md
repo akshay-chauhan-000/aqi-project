@@ -1,21 +1,20 @@
 # Same air, different numbers
 
 Side-by-side air-quality maps for India from several sources, with a point inspector that shows
-one location on every scale (India NAQI, US EPA AQI, European AQI, Google Universal AQI).
+one location on every scale (India NAQI, US EPA AQI, European AQI).
 
 Started from an observation: Google Maps' AQI for an Indian city looked different when viewed
-from India than from Taiwan or Germany. Likely cause: the indexes use different scales, and
-Google's Universal AQI is inverted (0–100, higher = cleaner), while NAQI and US AQI run 0–500
-with higher = worse. Google does not document which index the Maps app picks for which viewer.
+from India than from Taiwan or Germany. Likely cause: the indexes use different scales
+(NAQI and US AQI both run 0–500 but cut the bands in different places). Google's own data are
+not included: its Air Quality API is paid.
 
 ## Sources
 | Source | What | Key | Where it runs |
 |---|---|---|---|
 | Open-Meteo (CAMS model) | PM2.5, PM10, US AQI, European AQI on a 1.5° grid | none | hourly GitHub Action → `data/grid.json`; point lookups live in the browser |
 | WAQI / aqicn.org | ground-station AQI (US EPA scale) | free token | browser (tiles work with the demo token) |
-| Google Air Quality API | heatmap tiles, UAQI + local index lookups | paid key | browser |
 
-Keys are typed into the page ("Keys" button) and stay in the visitor's localStorage.
+The WAQI token is typed into the page ("Keys" button) and stays in the visitor's localStorage.
 They are never in the repo.
 
 ## Layout

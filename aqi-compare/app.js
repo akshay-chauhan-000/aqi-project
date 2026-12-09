@@ -26,7 +26,6 @@
     naqi: { title: 'India NAQI (CPCB)', dir: 'higher = worse' },
     us: { title: 'US EPA AQI', dir: 'higher = worse' },
     eu: { title: 'European AQI', dir: 'higher = worse' },
-    uaqi: { title: 'Google Universal AQI', dir: 'higher = CLEANER' },
     pm25: { title: 'PM2.5 µg/m³', dir: 'concentration' },
     diff: { title: 'Station − CAMS, PM2.5 µg/m³', dir: 'blue = station lower, red = station higher' }
   };
@@ -95,7 +94,6 @@
     this.data.clearLayers(); this.setStatus('');
     renderLegend(this.legend, L0);
     var keys = Src.Keys.get();
-    if (L0.needs === 'google' && !keys.google) return this.setStatus('Needs a Google API key: open “Keys”.', true);
     if (L0.needs === 'waqi' && !keys.waqi) return this.setStatus('Needs a free WAQI token: open “Keys”.', true);
 
     if (L0.kind === 'grid') {
@@ -111,10 +109,6 @@
       if (!keys.waqi) this.setStatus('Using WAQI demo token; add your own under “Keys”.');
     } else if (L0.kind === 'waqi-st') {
       this.loadStations();
-    } else if (L0.kind === 'google') {
-      var tl = L.tileLayer(Src.googleTileUrl(L0.mapType), { opacity: opacity, maxZoom: 16, attribution: 'Air quality &copy; Google' });
-      tl.on('tileerror', function () { self.setStatus('Google tiles refused: check the key, billing and the Air Quality API is enabled.', true); });
-      this.data.addLayer(tl);
     }
   };
 
@@ -164,12 +158,12 @@
 
   function renderLegend(el, layer) {
     var sc = layer.scale;
-    if (!sc) { el.innerHTML = layer.kind === 'google' ? '<span class="muted">Google palette; see Google’s legend</span>' : ''; return; }
-    var info = SCALE_INFO[sc], h = '<b>' + info.title + '</b> <span class="dir' + (sc === 'uaqi' ? ' warn' : '') + '">' + info.dir + '</span><div class="sw">';
+    if (!sc) { el.innerHTML = ''; return; }
+    var info = SCALE_INFO[sc], h = '<b>' + info.title + '</b> <span class="dir">' + info.dir + '</span><div class="sw">';
     if (sc === 'pm25' || sc === 'diff') {
       (sc === 'pm25' ? S.pm25Ramp : S.diffRamp).forEach(function (r) { h += '<i style="background:' + r[1] + ';color:' + textOn(r[1]) + '">' + (sc === 'diff' && r[0] > 0 ? '+' : '') + r[0] + '</i>'; });
     } else {
-      var lo = 0, cats = S.cats[sc].filter(function (c) { return !(sc === 'uaqi' && c.max === 0); });
+      var lo = 0, cats = S.cats[sc];
       cats.forEach(function (c) {
         var range = c.max === Infinity ? '>' + lo : lo + '–' + c.max;
         h += '<i title="' + c.name + '" style="background:' + c.color + ';color:' + textOn(c.color) + '">' + range + '<small>' + c.name + '</small></i>';
@@ -193,10 +187,8 @@
     insp.querySelector('.where').textContent = lat.toFixed(3) + '°N, ' + lon.toFixed(3) + '°E';
     var strip = insp.querySelector('.strip'); strip.innerHTML = '';
     var cu = insp.querySelector('.cu'); cu.innerHTML = '<span class="cu-h">Same quantity, one unit: PM2.5 µg/m³</span>';
-    var om = insp.querySelector('.om'), wq = insp.querySelector('.wq'), gg = insp.querySelector('.gg');
+    var om = insp.querySelector('.om'), wq = insp.querySelector('.wq');
     om.innerHTML = wq.innerHTML = '<p class="muted">Loading…</p>';
-    gg.innerHTML = Src.gKey() ? '<button class="btn" data-g="basic">Query Google (2 calls)</button> <button class="btn" data-g="lang">Language test (4 calls)</button><div class="gout"></div>'
-      : '<p class="muted">Add a Google API key under “Keys” to pull Google’s own numbers for this point.</p>';
     var here = cur;
 
     Src.omPoint(lat, lon).then(function (r) {
@@ -237,39 +229,6 @@
       ]);
     }).catch(function (e) { wq.innerHTML = '<p class="muted">' + esc(e.message) + ' (free at <a href="https://aqicn.org/data-platform/token/" target="_blank" rel="noopener">aqicn.org</a>).</p>'; });
   }
-
-  insp.addEventListener('click', function (e) {
-    var b = e.target.closest('[data-g]'); if (!b || !cur) return;
-    var out = insp.querySelector('.gout'), here = cur, strip = insp.querySelector('.strip');
-    out.innerHTML = '<p class="muted">Asking Google…</p>';
-    var runs = b.dataset.g === 'basic'
-      ? [{ label: 'Default (UAQI + local index)', opts: {} }, { label: 'Local index replaced by US EPA', opts: { customAqi: 'usa_epa' } }]
-      : ['en', 'hi', 'de', 'zh-TW'].map(function (lc) { return { label: 'languageCode = ' + lc, opts: { languageCode: lc } }; });
-    Promise.all(runs.map(function (r) {
-      return Src.googleLookup(here.lat, here.lon, r.opts).then(function (x) { return { run: r, res: x }; }, function (err) { return { run: r, err: err }; });
-    })).then(function (all) {
-      if (cur !== here) return;
-      var rows = [];
-      all.forEach(function (a) {
-        if (a.err) { rows.push([esc(a.run.label), '<span class="err">' + esc(a.err.message) + '</span>', '', '']); return; }
-        a.res.indexes.forEach(function (ix) {
-          var sc = ix.code === 'uaqi' ? 'uaqi' : ix.code === 'ind_cpcb' ? 'naqi' : /^usa_epa/.test(ix.code) ? 'us' : null;
-          rows.push([esc(a.run.label), esc(ix.name) + ' <code>' + esc(ix.code) + '</code>', sc ? cell(ix.aqi, sc) : esc(ix.aqi), esc(ix.category)]);
-          if (b.dataset.g === 'basic' && a.run.opts.customAqi == null && sc === 'uaqi') badge(strip, 'Google UAQI', ix.aqi, 'uaqi', 'higher = cleaner!');
-          if (b.dataset.g === 'basic' && a.run.opts.customAqi == null && sc === 'naqi') badge(strip, 'Google local (NAQI)', ix.aqi, 'naqi', 'Google model');
-        });
-      });
-      var first = all.filter(function (a) { return a.res; })[0];
-      if (b.dataset.g === 'basic' && first && first.res.pm25) {
-        var gpm = first.res.pm25, u = String(gpm.units || '');
-        pmBadge(insp.querySelector('.cu'), 'Google', /MICROGRAMS/i.test(u) ? gpm.value : null, 'reported concentration');
-      }
-      out.innerHTML = table(rows, ['Request', 'Index', 'Value', 'Category']) +
-        (first ? '<p class="muted">Google model time ' + esc(first.res.time) + '; regionCode ' + esc(first.res.regionCode) +
-          (first.res.pm25 ? '; PM2.5 ' + first.res.pm25.value + ' ' + first.res.pm25.units : '') + '.</p>' : '') +
-        (b.dataset.g === 'lang' ? '<p class="muted">If the values are identical across languages, the API picks the index by the <em>place</em>, not the viewer. Any difference you see in the Maps app then comes from the app choosing which index to display.</p>' : '');
-    });
-  });
 
   function pmBadge(row, name, v, note) {
     if (v == null || !isFinite(v)) return;
@@ -435,11 +394,11 @@
   function setupKeys() {
     var dlg = document.getElementById('keys'), f = dlg.querySelector('form');
     document.getElementById('openKeys').addEventListener('click', function () {
-      var k = Src.Keys.get(); f.waqi.value = k.waqi || ''; f.google.value = k.google || ''; dlg.showModal();
+      var k = Src.Keys.get(); f.waqi.value = k.waqi || ''; dlg.showModal();
     });
     f.addEventListener('submit', function (e) {
       if (e.submitter && e.submitter.value === 'cancel') return;
-      Src.Keys.set({ waqi: f.waqi.value.trim(), google: f.google.value.trim() });
+      Src.Keys.set({ waqi: f.waqi.value.trim() });
       panes.forEach(function (p) { p.show(p.layerId); });
     });
   }

@@ -1,8 +1,6 @@
 /* Data sources. Everything runs in the visitor's browser: GitHub Pages only serves the files.
  *  - Open-Meteo (CAMS model): free, no key, CORS open. Used for the gridded heatmap and point detail.
  *  - WAQI / aqicn.org: ground stations. Tiles + station markers. Free personal token (aqicn.org/data-platform/token).
- *  - Google Air Quality API: heatmap tiles + point lookups. Needs an API key with billing enabled;
- *    restrict it to your site's HTTP referrer in Google Cloud console.
  * Keys are kept in the visitor's localStorage, never in the repo.
  */
 (function (root) {
@@ -170,40 +168,8 @@
       });
   }
 
-  // ---------------- Google Air Quality API ----------------
-  function gKey() { return Keys.get().google || ''; }
-  function googleTileUrl(mapType) {
-    return 'https://airquality.googleapis.com/v1/mapTypes/' + mapType + '/heatmapTiles/{z}/{x}/{y}?key=' + encodeURIComponent(gKey());
-  }
-
-  // One currentConditions lookup. opts: { languageCode, customAqi: 'usa_epa' | null }
-  function googleLookup(lat, lon, opts) {
-    var k = gKey(); if (!k) return Promise.reject(new Error('needs a Google API key'));
-    opts = opts || {};
-    var body = {
-      location: { latitude: lat, longitude: lon },
-      universalAqi: true,
-      extraComputations: ['LOCAL_AQI', 'POLLUTANT_CONCENTRATION', 'DOMINANT_POLLUTANT_CONCENTRATION'],
-      languageCode: opts.languageCode || 'en'
-    };
-    if (opts.customAqi) body.customLocalAqis = [{ regionCode: opts.regionCode || 'IN', aqi: opts.customAqi }];
-    return fetch('https://airquality.googleapis.com/v1/currentConditions:lookup?key=' + encodeURIComponent(k), {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
-    }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error((j.error && j.error.message) || ('HTTP ' + r.status)); return j; }); })
-      .then(function (j) {
-        var pm = {};
-        (j.pollutants || []).forEach(function (p) { if (p.concentration) pm[p.code] = p.concentration; });
-        return {
-          time: j.dateTime, regionCode: j.regionCode,
-          indexes: (j.indexes || []).map(function (x) { return { code: x.code, name: x.displayName, aqi: x.aqi, category: x.category, dominant: x.dominantPollutant }; }),
-          pm25: pm.pm25, pm10: pm.pm10
-        };
-      });
-  }
-
   root.AQISources = {
     Keys: Keys, GRID: GRID, fetchGrid: fetchGrid, sampleGrid: sampleGrid, omPoint: omPoint, omPointsAt: omPointsAt,
-    waqiToken: waqiToken, waqiTileUrl: waqiTileUrl, waqiStations: waqiStations, waqiPoint: waqiPoint,
-    gKey: gKey, googleTileUrl: googleTileUrl, googleLookup: googleLookup
+    waqiToken: waqiToken, waqiTileUrl: waqiTileUrl, waqiStations: waqiStations, waqiPoint: waqiPoint
   };
 })(this);
