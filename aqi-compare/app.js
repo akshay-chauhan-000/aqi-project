@@ -37,10 +37,12 @@
 
   // Station AQI -> PM2.5 µg/m³, assuming PM2.5 set the overall AQI (see the agreement panel's notes).
   function stationPM(aqi) { var r = S.pm25FromUs(aqi, waqiTable); return r ? r.c : null; }
-  function fresh(s) { // reading within 3 h of now
-    var t = Date.parse(s.station && s.station.time);
-    return isFinite(t) && Math.abs(Date.now() - t) < 3 * 3600 * 1000;
+  function readingTime(s) { return Date.parse(s.station && s.station.time); }
+  function within(s, hours) { // reading no older than `hours`
+    var t = readingTime(s);
+    return isFinite(t) && Date.now() - t < hours * 3600 * 1000 && t - Date.now() < 3600 * 1000;
   }
+  function fresh(s) { return within(s, 3); } // for the map layer, which uses the current-hour snapshot
 
   // ---------------- grid overlay rendering ----------------
   var overlayCache = {};
@@ -331,15 +333,15 @@
         var st = [], stale = 0;
         list.forEach(function (s) {
           var v = parseInt(s.aqi, 10); if (!isFinite(v)) return;
-          if (!fresh(s)) { stale++; return; }
+          if (!within(s, 23)) { stale++; return; }
           var inv = S.pm25FromUs(v, waqiTable); if (!inv || inv.saturated) return;
-          st.push({ name: s.station && s.station.name, lat: s.lat, lon: s.lon, aqi: v, pm: inv.c });
+          st.push({ name: s.station && s.station.name, lat: s.lat, lon: s.lon, aqi: v, pm: inv.c, t: readingTime(s) });
         });
         if (st.length > 300) st = st.slice(0, 300);
-        if (st.length < 5) { out.innerHTML = '<p class="muted">Only ' + st.length + ' current stations in view (' + stale + ' stale). Zoom out or pan to a busier area.</p>'; return; }
-        out.innerHTML = '<p class="muted">Asking CAMS for the same hour at ' + st.length + ' station locations…</p>';
-        return Src.omPoints(st.map(function (s) { return [s.lat, s.lon]; })).then(function (cams) {
-          st.forEach(function (s, i) { s.cams = cams[i] && cams[i].pm2_5; });
+        if (st.length < 5) { out.innerHTML = '<p class="muted">Only ' + st.length + ' stations with a reading in the last day (' + stale + ' older). Zoom out or pan to a busier area.</p>'; return; }
+        out.innerHTML = '<p class="muted">Asking CAMS for each station’s own reading hour at ' + st.length + ' locations…</p>';
+        return Src.omPointsAt(st.map(function (s) { return [s.lat, s.lon]; }), st.map(function (s) { return s.t; })).then(function (cams) {
+          st.forEach(function (s, i) { s.cams = cams[i]; });
           draw(st.filter(function (s) { return s.cams != null && s.cams > 0; }), stale);
         });
       }).catch(function (e) { out.innerHTML = '<p class="err">' + esc(e.message) + '</p>'; });
@@ -353,7 +355,8 @@
       // ln(station) = a + b ln(CAMS). b = 1 means the two are proportional; exp(a + (b-1) ln x) is the ratio at x.
       var dm = ST.deming(b.map(Math.log), a.map(Math.log), 1), xm = median(b);
       var stats = table([
-        ['Stations compared', baA.n + (stale ? ' <span class="muted">(' + stale + ' stale skipped)</span>' : '')],
+        ['Stations compared', baA.n + ' <span class="muted">(each at its own reading hour' + (stale ? '; ' + stale + ' older than a day skipped' : '') + ')</span>'],
+        ['Reading age', 'median ' + f1(median(st.map(function (s) { return (Date.now() - s.t) / 3600000; }))) + ' h'],
         ['Median station / CAMS', f1(median(a)) + ' / ' + f1(median(b)) + ' µg/m³'],
         ['Bias (station − CAMS)', f1(baA.bias) + ' µg/m³, limits of agreement ' + f1(baA.loaLo) + ' to ' + f1(baA.loaHi)],
         ['Ratio station ÷ CAMS (log scale)', '×' + baL.ratio.toFixed(2) + ', limits ×' + baL.ratioLo.toFixed(2) + ' to ×' + baL.ratioHi.toFixed(2)],

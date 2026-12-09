@@ -116,18 +116,28 @@
     });
   }
 
-  // Current-hour CAMS PM2.5 at many exact points (e.g. station locations). Costs ~1 Open-Meteo call per point.
-  function omPoints(pts) {
+  // CAMS PM2.5 at many exact points, each at its own hour (UTC ms). Pulls the last day of hourly
+  // values per point and picks the matching hour, so a station read 5 h ago is compared with the
+  // model 5 h ago. Costs ~1 Open-Meteo call per point. Returns one value (or null) per point.
+  function omPointsAt(pts, times) {
     var chunks = [];
-    for (var i = 0; i < pts.length; i += 100) chunks.push(pts.slice(i, i + 100));
-    return Promise.all(chunks.map(function (ch) {
+    for (var i = 0; i < pts.length; i += 100) chunks.push(i);
+    return Promise.all(chunks.map(function (i0) {
+      var ch = pts.slice(i0, i0 + 100);
       var url = OM + '?latitude=' + ch.map(function (p) { return p[0].toFixed(3); }).join(',') +
-        '&longitude=' + ch.map(function (p) { return p[1].toFixed(3); }).join(',') + '&current=pm2_5,pm10&timezone=GMT';
+        '&longitude=' + ch.map(function (p) { return p[1].toFixed(3); }).join(',') +
+        '&hourly=pm2_5&past_days=1&forecast_days=1&timezone=GMT';
       return fetch(url).then(function (r) {
         if (r.status === 429) throw new Error('Open-Meteo rate limit hit, try again in a minute');
         if (!r.ok) throw new Error('Open-Meteo HTTP ' + r.status);
         return r.json();
-      }).then(function (j) { return (Array.isArray(j) ? j : [j]).map(function (r) { return r.current || {}; }); });
+      }).then(function (j) {
+        return (Array.isArray(j) ? j : [j]).map(function (r, k) {
+          var h = r.hourly || {}, key = new Date(times[i0 + k]).toISOString().slice(0, 13) + ':00';
+          var idx = (h.time || []).indexOf(key);
+          return idx < 0 ? null : h.pm2_5[idx];
+        });
+      });
     })).then(function (parts) { return [].concat.apply([], parts); });
   }
 
@@ -192,7 +202,7 @@
   }
 
   root.AQISources = {
-    Keys: Keys, GRID: GRID, fetchGrid: fetchGrid, sampleGrid: sampleGrid, omPoint: omPoint, omPoints: omPoints,
+    Keys: Keys, GRID: GRID, fetchGrid: fetchGrid, sampleGrid: sampleGrid, omPoint: omPoint, omPointsAt: omPointsAt,
     waqiToken: waqiToken, waqiTileUrl: waqiTileUrl, waqiStations: waqiStations, waqiPoint: waqiPoint,
     gKey: gKey, googleTileUrl: googleTileUrl, googleLookup: googleLookup
   };

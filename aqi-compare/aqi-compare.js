@@ -32,7 +32,7 @@
     '<div><div class="h">WAQI · nearest ground station</div><div class="wq"></div></div>' +
     '<div><div class="h">Google Air Quality API</div><div class="gg"></div></div></div></section>' +
     '<section id="agree"><div class="ihead">Agreement in one unit: ground stations vs the CAMS model</div>' +
-    '<p class="muted">Turns every WAQI station in the left map’s view back into PM2.5 µg/m³, asks CAMS for the same hour at the same spots, ' +
+    '<p class="muted">Turns every WAQI station in the left map’s view back into PM2.5 µg/m³, asks CAMS for the hour of each station’s own reading at the same spot, ' +
     'and measures how well the two agree. Needs a WAQI token.</p>' +
     '<div class="arow"><button class="btn" type="button" data-a="run">Compare stations in view</button>' +
     '<label>Invert WAQI with the <select name="table"><option value="2024">2024 US table (Good ≤ 9.0)</option><option value="2012">pre-2024 US table (Good ≤ 12.0)</option></select></label></div>' +
@@ -61,7 +61,7 @@
 
   css(LEAFLET.css[0], LEAFLET.css[1]);
   if (!document.querySelector('link[href$="aqi-compare.css"]')) css(base + 'aqi-compare.css');
-  var v = '?v=2';
+  var v = '?v=3';
   (window.L ? Promise.resolve() : js(LEAFLET.js[0], LEAFLET.js[1]))
     .then(function () { return js(base + 'scales.js' + v); })
     .then(function () { return js(base + 'stats.js' + v); })
