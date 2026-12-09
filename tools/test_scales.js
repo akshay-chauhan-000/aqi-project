@@ -9,7 +9,8 @@ eq('US pm25 35.4', S.usPM25(35.4), 100);
 eq('US pm25 35.5', S.usPM25(35.5), 101);
 eq('US pm25 100', S.usPM25(100), 182);      // 151 + 49*(100-55.5)/69.9
 eq('US pm25 225.5', S.usPM25(225.5), 301);
-eq('US pm25 400', S.usPM25(400), 500);
+eq('US pm25 325.4', S.usPM25(325.4), 500);
+eq('US pm25 400 (extrapolated above 500)', S.usPM25(400), 649); // 301 + 199*(400-225.5)/99.9
 eq('US pm10 154', S.usPM10(154), 100);
 // India NAQI
 eq('NAQI pm25 30', S.naqi(30, null), 50);

@@ -116,13 +116,29 @@
     });
   }
 
+  // Current-hour CAMS PM2.5 at many exact points (e.g. station locations). Costs ~1 Open-Meteo call per point.
+  function omPoints(pts) {
+    var chunks = [];
+    for (var i = 0; i < pts.length; i += 100) chunks.push(pts.slice(i, i + 100));
+    return Promise.all(chunks.map(function (ch) {
+      var url = OM + '?latitude=' + ch.map(function (p) { return p[0].toFixed(3); }).join(',') +
+        '&longitude=' + ch.map(function (p) { return p[1].toFixed(3); }).join(',') + '&current=pm2_5,pm10&timezone=GMT';
+      return fetch(url).then(function (r) {
+        if (r.status === 429) throw new Error('Open-Meteo rate limit hit, try again in a minute');
+        if (!r.ok) throw new Error('Open-Meteo HTTP ' + r.status);
+        return r.json();
+      }).then(function (j) { return (Array.isArray(j) ? j : [j]).map(function (r) { return r.current || {}; }); });
+    })).then(function (parts) { return [].concat.apply([], parts); });
+  }
+
   // ---------------- WAQI ----------------
   function waqiToken() { return Keys.get().waqi || ''; }
+  function waqiBase() { return root.AQI_WAQI_API || 'https://api.waqi.info'; }
   function waqiTileUrl() { return 'https://tiles.aqicn.org/tiles/usepa-aqi/{z}/{x}/{y}.png?token=' + (waqiToken() || 'demo'); }
 
   function waqiStations(b) {
     var t = waqiToken(); if (!t) return Promise.reject(new Error('needs a WAQI token'));
-    var url = 'https://api.waqi.info/v2/map/bounds?latlng=' + [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()].map(function (x) { return x.toFixed(3); }).join(',') +
+    var url = waqiBase() + '/v2/map/bounds?latlng=' + [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()].map(function (x) { return x.toFixed(3); }).join(',') +
       '&networks=all&token=' + encodeURIComponent(t);
     return fetch(url).then(function (r) { return r.json(); }).then(function (j) {
       if (j.status !== 'ok') throw new Error('WAQI: ' + j.data);
@@ -132,7 +148,7 @@
 
   function waqiPoint(lat, lon) {
     var t = waqiToken(); if (!t) return Promise.reject(new Error('needs a WAQI token'));
-    return fetch('https://api.waqi.info/feed/geo:' + lat.toFixed(4) + ';' + lon.toFixed(4) + '/?token=' + encodeURIComponent(t))
+    return fetch(waqiBase() + '/feed/geo:' + lat.toFixed(4) + ';' + lon.toFixed(4) + '/?token=' + encodeURIComponent(t))
       .then(function (r) { return r.json(); }).then(function (j) {
         if (j.status !== 'ok') throw new Error('WAQI: ' + j.data);
         var d = j.data;
@@ -176,7 +192,7 @@
   }
 
   root.AQISources = {
-    Keys: Keys, GRID: GRID, fetchGrid: fetchGrid, sampleGrid: sampleGrid, omPoint: omPoint,
+    Keys: Keys, GRID: GRID, fetchGrid: fetchGrid, sampleGrid: sampleGrid, omPoint: omPoint, omPoints: omPoints,
     waqiToken: waqiToken, waqiTileUrl: waqiTileUrl, waqiStations: waqiStations, waqiPoint: waqiPoint,
     gKey: gKey, googleTileUrl: googleTileUrl, googleLookup: googleLookup
   };

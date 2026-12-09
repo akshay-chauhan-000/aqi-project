@@ -27,10 +27,16 @@
     '<span class="spacer"></span><label>Overlay opacity <input id="opacity" type="range" min="0.2" max="1" step="0.05" value="0.65"></label>' +
     '<button id="openKeys" class="btn" type="button">Keys</button></div>' +
     '<div class="compare">' + pane('paneL', 'Left') + pane('paneR', 'Right') + '</div>' +
-    '<section id="inspector" hidden><div class="ihead">At <span class="where"></span></div><div class="strip"></div>' +
+    '<section id="inspector" hidden><div class="ihead">At <span class="where"></span></div><div class="strip"></div><div class="strip cu"></div>' +
     '<div class="cols"><div><div class="h">Open-Meteo · CAMS model</div><div class="om"></div></div>' +
     '<div><div class="h">WAQI · nearest ground station</div><div class="wq"></div></div>' +
     '<div><div class="h">Google Air Quality API</div><div class="gg"></div></div></div></section>' +
+    '<section id="agree"><div class="ihead">Agreement in one unit: ground stations vs the CAMS model</div>' +
+    '<p class="muted">Turns every WAQI station in the left map’s view back into PM2.5 µg/m³, asks CAMS for the same hour at the same spots, ' +
+    'and measures how well the two agree. Needs a WAQI token.</p>' +
+    '<div class="arow"><button class="btn" type="button" data-a="run">Compare stations in view</button>' +
+    '<label>Invert WAQI with the <select name="table"><option value="2024">2024 US table (Good ≤ 9.0)</option><option value="2012">pre-2024 US table (Good ≤ 12.0)</option></select></label></div>' +
+    '<div class="aout"></div></section>' +
     '<dialog id="keys"><form method="dialog"><div class="h">API keys</div>' +
     '<p class="muted">Stored only in this browser (localStorage) and sent only to the provider they belong to.</p>' +
     '<label>WAQI token <a href="https://aqicn.org/data-platform/token/" target="_blank" rel="noopener">(get one free)</a><input name="waqi" autocomplete="off" spellcheck="false"></label>' +
@@ -55,9 +61,10 @@
 
   css(LEAFLET.css[0], LEAFLET.css[1]);
   if (!document.querySelector('link[href$="aqi-compare.css"]')) css(base + 'aqi-compare.css');
-  var v = '?v=1';
+  var v = '?v=2';
   (window.L ? Promise.resolve() : js(LEAFLET.js[0], LEAFLET.js[1]))
     .then(function () { return js(base + 'scales.js' + v); })
+    .then(function () { return js(base + 'stats.js' + v); })
     .then(function () { return js(base + 'sources.js' + v); })
     .then(function () { return js(base + 'app.js' + v); })
     .catch(function (e) { mount.insertAdjacentHTML('afterbegin', '<p style="color:#b3261e">' + e.message + '</p>'); });

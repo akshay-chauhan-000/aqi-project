@@ -22,7 +22,8 @@ They are never in the repo.
 `aqi-compare/` is self-contained and is copied unchanged into the Hugo site as
 `static/sims/aqi-compare/` (mounted with `{{< sim "aqi-compare" >}}`).
 - `aqi-compare.js`: loader; mounts the UI into `[data-sim="aqi-compare"]`, loads Leaflet and the scripts below
-- `scales.js`: concentration → index conversions (pure; tested by `tools/test_scales.js`)
+- `scales.js`: concentration ↔ index conversions, both directions (pure; tested by `tools/test_scales.js` and `tools/test_stats.js`)
+- `stats.js`: Bland–Altman (linear and log), Deming/orthogonal regression, Spearman, RMSE (pure; tested by `tools/test_stats.js`)
 - `sources.js`: data fetching
 - `app.js`: maps, legends, inspector, URL-hash permalinks (`#lat/lon/zoom/left/right/plat,plon`)
 - `tools/fetch_grid.py`: snapshot fetcher used by the Action (stdlib only)
@@ -34,5 +35,12 @@ the Hugo page reads it from there (override with `window.AQI_DATA_URL`).
     python tools/fetch_grid.py data/grid.json   # optional; the page falls back to the live API
     python -m http.server 8000                   # then open http://localhost:8000
 
+## Common unit and agreement
+Every index is piecewise-linear in concentration, so it is inverted back to PM2.5 µg/m³ and the
+sources are compared there, never by rescaling indices. WAQI's US table (2024 vs pre-2024) is not
+documented, so the page lets you pick. The agreement panel compares each WAQI station in view with
+CAMS at the same coordinates and hour. Method and references: the simulations page.
+
 ## Tests
-    ELECTRON_RUN_AS_NODE=1 "<VS Code>/Code.exe" tools/test_scales.js   # or: node tools/test_scales.js
+    node tools/test_scales.js && node tools/test_stats.js
+    # no Node? use VS Code's Electron: ELECTRON_RUN_AS_NODE=1 "<VS Code>/Code.exe" tools/test_stats.js

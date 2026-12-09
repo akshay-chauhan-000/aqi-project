@@ -57,6 +57,24 @@ div[data-sim="aqi-compare"]:not(.sim-mount) { margin: 0 0 18px; }
 #aqi-app .tr.th > span { font-weight: 600; color: var(--mut); }
 #aqi-app .chip { display: inline-block; min-width: 30px; text-align: center; border-radius: 4px; padding: 0 4px; font-weight: 600; }
 #aqi-app .gout { margin-top: 8px; }
+#aqi-app .strip.cu { align-items: center; }
+#aqi-app .strip.cu:empty { display: none; }
+#aqi-app .cu-h { font-size: .8rem; font-weight: 600; color: var(--mut); width: 100%; }
+
+#aqi-app #agree { margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; background: var(--bg); }
+#aqi-app .arow { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font-size: .85rem; margin: 6px 0 10px; }
+#aqi-app .arow select { font: inherit; font-size: .85rem; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; }
+#aqi-app .acols { display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: 18px; align-items: start; }
+#aqi-app svg.plot { width: 100%; height: auto; display: block; }
+#aqi-app svg.plot .grid { stroke: var(--line); stroke-width: 1; }
+#aqi-app svg.plot .tick { font-size: 9px; fill: var(--mut); }
+#aqi-app svg.plot .lab { font-size: 10px; fill: var(--ink); }
+#aqi-app svg.plot .one { stroke: #999; stroke-width: 1.2; }
+#aqi-app svg.plot .fit { stroke: #2a6fdb; stroke-width: 1.6; fill: none; }
+#aqi-app svg.plot .bias { stroke: #d0473c; stroke-width: 1.6; }
+#aqi-app svg.plot .loa { stroke: #d0473c; stroke-width: 1.2; stroke-dasharray: 4 3; }
+#aqi-app svg.plot .pt { fill: #e07b39; fill-opacity: .7; stroke: #7a3d12; stroke-width: .5; }
+#aqi-app .cap { margin-top: 2px; font-size: .75rem; }
 
 #aqi-app dialog { border: 1px solid var(--line); border-radius: 10px; max-width: 460px; width: 92vw; color: var(--ink); background: var(--bg); }
 #aqi-app dialog label { display: block; font-size: .85rem; margin: 10px 0; }
@@ -64,6 +82,6 @@ div[data-sim="aqi-compare"]:not(.sim-mount) { margin: 0 0 18px; }
 #aqi-app dialog .row { display: flex; justify-content: flex-end; gap: 8px; }
 
 @media (max-width: 900px) {
-  #aqi-app .compare, #aqi-app .cols { grid-template-columns: 1fr; }
+  #aqi-app .compare, #aqi-app .cols, #aqi-app .acols { grid-template-columns: 1fr; }
   #aqi-app .map { height: 380px; }
 }

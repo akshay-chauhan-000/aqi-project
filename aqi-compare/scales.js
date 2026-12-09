@@ -4,10 +4,15 @@
  * single place where concentration -> index conversions live, so the comparison is apples to apples.
  *
  * Sources for the breakpoints:
- *  - India NAQI: CPCB, National Air Quality Index (2014). Sub-index by linear interpolation inside a band;
- *    overall index = max of sub-indices. Top band upper limits (PM2.5 380, PM10 510) follow CPCB's calculator.
+ *  - India NAQI: CPCB, National Air Quality Index (2014), CUPS/82/2014-15; table reproduced in Resmi et al.,
+ *    PeerJ 8:e9642 (2020). Sub-index by linear interpolation inside a band; overall index = max of sub-indices.
+ *    The official Severe band is open-ended (PM2.5 250+, PM10 430+). OUR CONVENTION: index 500 sits at
+ *    PM2.5 380 / PM10 510, i.e. the Severe band is given the same width as Very Poor (130 / 80 µg/m³),
+ *    and values above that are capped at 500 and flagged as saturated.
  *  - US EPA AQI: 40 CFR Part 58 App. G, PM2.5 breakpoints as revised Feb 2024 (Good band ends at 9.0 µg/m³,
- *    225.5+ maps to 301-500). PM2.5 truncated to 0.1 µg/m³, PM10 to 1 µg/m³.
+ *    225.5-325.4 maps to 301-500), unchanged in EPA's Technical Assistance Document of May 2026
+ *    (EPA-403/B-26-003). PM2.5 truncated to 0.1 µg/m³, PM10 to 1 µg/m³. Values above 500 continue on the
+ *    301-500 slope rather than being capped.
  *  - European AQI: not recomputed here; Open-Meteo's european_aqi value is shown as delivered.
  *  - Google Universal AQI (UAQI): proprietary formula; only Google's returned value is ever shown.
  *    NOTE: UAQI runs 0-100 with HIGHER = CLEANER air, opposite to NAQI / US AQI.
@@ -60,7 +65,9 @@
         return Math.round(b[2] + (b[3] - b[2]) * (lo - b[0]) / (b[1] - b[0]));
       }
     }
-    return 500;
+    // Above the table: EPA continues on the slope of the 301-500 band (TAD, May 2026, Table 6 note 4).
+    var top = bands[bands.length - 1];
+    return Math.round(top[2] + (top[3] - top[2]) * (t - top[0]) / (top[1] - top[0]));
   }
 
   // ---------- European AQI (Open-Meteo bands) ----------
@@ -89,6 +96,9 @@
     [50, '#fdae61'], [75, '#f46d43'], [150, '#d73027'], [300, '#7f0000']
   ];
 
+  // Diverging ramp for differences in µg/m³ (station - model): blue = station lower, red = higher.
+  var DIFF_RAMP = [[-100, '#2166ac'], [-50, '#67a9cf'], [-15, '#d1e5f0'], [0, '#f7f7f7'], [15, '#fddbc7'], [50, '#ef8a62'], [100, '#b2182b']];
+
   function cat(v, cats) {
     if (v == null || !isFinite(v)) return null;
     for (var i = 0; i < cats.length; i++) if (v <= cats[i].max) return cats[i];
@@ -110,7 +120,41 @@
     return hex2rgb(ramp[ramp.length - 1][1]);
   }
 
+  // Pre-2024 US PM2.5 table (EPA 2012), still used by some providers. Kept for inversion only.
+  var US_PM25_2012 = [[0, 12.0, 0, 50], [12.1, 35.4, 51, 100], [35.5, 55.4, 101, 150], [55.5, 150.4, 151, 200], [150.5, 250.4, 201, 300], [250.5, 350.4, 301, 400], [350.5, 500.4, 401, 500]];
+
+  // Inverse of a piecewise-linear index: index -> concentration. Within a band the map is
+  // linear and monotone, so this is exact (to the index's integer rounding). Returns
+  // { c, saturated } where saturated means the index sat at the top of the scale.
+  function invert(I, bands, extrapolate) {
+    if (I == null || !isFinite(I) || I < 0) return null;
+    var top = bands[bands.length - 1];
+    if (extrapolate && I > top[3]) return { c: top[0] + (I - top[2]) * (top[1] - top[0]) / (top[3] - top[2]), saturated: false };
+    if (I >= top[3]) return { c: top[1], saturated: true };
+    for (var i = 0; i < bands.length; i++) {
+      var b = bands[i];
+      if (I <= b[3]) {
+        if (I < b[2]) return { c: b[0], saturated: false }; // inside the integer gap between bands
+        return { c: b[0] + (I - b[2]) * (b[1] - b[0]) / (b[3] - b[2]), saturated: false };
+      }
+    }
+    return { c: top[1], saturated: true };
+  }
+
   var API = {
+    // index -> µg/m³. These assume the given pollutant set the index (true for a sub-index;
+    // for an overall AQI only when that pollutant was dominant).
+    pm25FromNaqi: function (I) { return invert(I, NAQI_PM25); },
+    pm10FromNaqi: function (I) { return invert(I, NAQI_PM10); },
+    // US values above 500 are extrapolated on the top band's slope (as EPA computes them), so only
+    // an index stuck at exactly 500 by a provider that caps is ambiguous; flag that case.
+    pm25FromUs: function (I, table) {
+      if (I == null) return null;
+      var r = invert(Math.round(I), table === '2012' ? US_PM25_2012 : US_PM25, true);
+      if (r && Math.round(I) === 500) r.saturated = true;
+      return r;
+    },
+    pm10FromUs: function (I) { return I == null ? null : invert(Math.round(I), US_PM10, true); },
     naqiPM25: function (c) { return interp(c, NAQI_PM25); },
     naqiPM10: function (c) { return interp(c, NAQI_PM10); },
     naqi: function (pm25, pm10) {
@@ -128,11 +172,13 @@
     cats: { naqi: NAQI_CATS, us: US_CATS, eu: EU_CATS, uaqi: UAQI_CATS },
     category: cat,
     pm25Ramp: PM25_RAMP,
+    diffRamp: DIFF_RAMP,
     rampRGB: rampRGB,
     hex2rgb: hex2rgb,
     // Colour for a value on a named scale, as [r,g,b] or null.
     rgbFor: function (scale, v) {
       if (scale === 'pm25') return rampRGB(v, PM25_RAMP);
+      if (scale === 'diff') return rampRGB(v, DIFF_RAMP);
       var c = cat(v, API.cats[scale]);
       return c ? hex2rgb(c.color) : null;
     }
