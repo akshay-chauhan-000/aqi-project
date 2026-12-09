@@ -1,0 +1,69 @@
+/* AQI compare. Chrome follows PaperMod's theme variables when embedded (light + dark),
+   with plain fallbacks when standalone. Scale colours are fixed by the agencies that define them. */
+
+.sim-mount[data-sim="aqi-compare"] {
+  --sim-width: min(1280px, calc(100vw - 2 * var(--gap, 24px)));
+  width: var(--sim-width);
+  margin-left: calc((100% - var(--sim-width)) / 2);
+  margin-block: calc(1.5 * var(--content-gap, 20px));
+}
+div[data-sim="aqi-compare"]:not(.sim-mount) { margin: 0 0 18px; }
+
+#aqi-app {
+  --ink: var(--content, #1d2329); --mut: var(--secondary, #667079); --line: var(--border, #e2e5e8);
+  --bg: var(--entry, #fff); --soft: var(--code-bg, #f6f7f8); --acc: #2a6fdb;
+  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink);
+}
+#aqi-app .tools { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font-size: .85rem; color: var(--mut); margin-bottom: 8px; }
+#aqi-app .tools .spacer { flex: 1; }
+#aqi-app .tools label { display: inline-flex; gap: 6px; align-items: center; margin: 0; }
+#aqi-app .btn { font: inherit; font-size: .85rem; border: 1px solid var(--acc); background: var(--acc); color: #fff; border-radius: 6px; padding: 5px 12px; cursor: pointer; }
+#aqi-app .btn.ghost { background: transparent; color: var(--acc); }
+#aqi-app .muted { color: var(--mut); font-size: .85rem; }
+#aqi-app .err { color: #d0473c; }
+#aqi-app .h, #aqi-app .ihead { font-weight: 600; margin: 0 0 6px; }
+#aqi-app .ihead { font-size: 1.1rem; }
+#aqi-app p { margin: 4px 0; }
+
+#aqi-app .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#aqi-app .pane { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--bg); display: flex; flex-direction: column; min-width: 0; }
+#aqi-app .bar { display: flex; gap: 4px 8px; align-items: center; padding: 6px 8px; background: var(--soft); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+#aqi-app .bar select { font: inherit; font-size: .85rem; padding: 3px 4px; max-width: 100%; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; }
+#aqi-app .status { font-size: .78rem; color: var(--mut); }
+#aqi-app .status.err { color: #d0473c; }
+#aqi-app .map { height: 520px; background: #e8eef2; }
+#aqi-app .legend { padding: 6px 8px; font-size: .78rem; border-top: 1px solid var(--line); min-height: 44px; }
+#aqi-app .legend .dir { color: var(--mut); margin-left: 4px; }
+#aqi-app .legend .dir.warn { color: #d0473c; font-weight: 600; }
+#aqi-app .legend .sw { display: flex; margin-top: 4px; }
+#aqi-app .legend .sw i { flex: 1; font-style: normal; text-align: center; padding: 2px; font-size: .72rem; line-height: 1.15; }
+#aqi-app .legend .sw small { display: block; font-size: .66rem; opacity: .9; }
+#aqi-app .base-tiles { filter: grayscale(1) contrast(.9) brightness(1.05); }
+#aqi-app .st span { display: inline-block; min-width: 26px; padding: 1px 3px; border-radius: 4px; font: 600 11px/14px system-ui, sans-serif; text-align: center; border: 1px solid rgba(0,0,0,.35); }
+
+/* Keep the theme's content-image and link styles off the map. */
+#aqi-app .leaflet-container img { max-width: none !important; max-height: none !important; margin: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+#aqi-app .leaflet-container a { box-shadow: none; }
+#aqi-app .leaflet-container { font: 12px/1.4 system-ui, sans-serif; }
+
+#aqi-app #inspector { margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; background: var(--bg); }
+#aqi-app .strip { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+#aqi-app .badge { display: flex; gap: 8px; align-items: center; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px 6px 6px; font-size: .8rem; line-height: 1.25; }
+#aqi-app .badge .n { font: 700 1.35rem/1 system-ui, sans-serif; padding: 8px 10px; border-radius: 6px; min-width: 52px; text-align: center; }
+#aqi-app .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+#aqi-app .tbl { display: grid; gap: 0 12px; font-size: .82rem; margin-bottom: 6px; }
+#aqi-app .tr { display: contents; }
+#aqi-app .tr > span { padding: 3px 0; border-bottom: 1px solid var(--line); }
+#aqi-app .tr.th > span { font-weight: 600; color: var(--mut); }
+#aqi-app .chip { display: inline-block; min-width: 30px; text-align: center; border-radius: 4px; padding: 0 4px; font-weight: 600; }
+#aqi-app .gout { margin-top: 8px; }
+
+#aqi-app dialog { border: 1px solid var(--line); border-radius: 10px; max-width: 460px; width: 92vw; color: var(--ink); background: var(--bg); }
+#aqi-app dialog label { display: block; font-size: .85rem; margin: 10px 0; }
+#aqi-app dialog input { display: block; width: 100%; box-sizing: border-box; font: 13px ui-monospace, monospace; padding: 6px; margin-top: 3px; }
+#aqi-app dialog .row { display: flex; justify-content: flex-end; gap: 8px; }
+
+@media (max-width: 900px) {
+  #aqi-app .compare, #aqi-app .cols { grid-template-columns: 1fr; }
+  #aqi-app .map { height: 380px; }
+}
